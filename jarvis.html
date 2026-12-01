@@ -173,7 +173,7 @@
 <script>
 (function(){
   "use strict";
-  var APP_VERSION="33";
+  var APP_VERSION="34";
   (function(){try{fetch(location.pathname+"?cb="+Date.now(),{cache:"no-store"}).then(function(r){return r.text();}).then(function(t){var m=t.match(/APP_VERSION="([^"]+)"/);if(m&&m[1]!==APP_VERSION){location.replace(location.pathname+"?v="+Date.now());}}).catch(function(){});}catch(e){}})();
   var speaking=false, listening=false, name="";
   var subEl=document.getElementById("sub"), stateEl=document.getElementById("state");
@@ -381,7 +381,7 @@
     if(/apri (l'?)?agenda|apri i (miei )?progetti/.test(s)){go("agenda.html","Apro l'agenda.");return;}
     if(/riunisci (il )?team|apri (il )?team|^team$|fai lavorare il team|riunione/.test(s)){go("team.html","Riunisco il team.");return;}
     if(/\bgrafo\b|\brete\b|mappa mentale|secondo cervello|rete del cervello|collegament/.test(s)){go("grafo.html","Apro la rete del cervello.");return;}
-    if(/novit|aggiornament|\bbot\b|telegram|lollobot|sveglia/.test(s)){readBots();return;}
+    if(/novit|aggiornament|\bbot\b|telegram|lollobot/.test(s)){readBots();return;}
     askAI(raw);
   }
 
@@ -549,15 +549,30 @@
     }
   }
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition, rec=null, recActive=false, wantListen=false;
+  var awake=false, sleepTimer=null;
+  var WAKE_RE=/svegli[a-z]*\s+jarvis|jarvis[, ]+svegli|^\s*(?:ehi|hey|ok|ciao|senti)\s+jarvis\b|^\s*jarvis\b/i;
+  var SLEEP_RE=/\b(dormi|vai in standby|a dopo jarvis|riposati|mettiti in pausa|torna in standby)\b/i;
+  var STANDBY_TXT="standby — di' «sveglia jarvis»";
+  function greet(){var h=new Date().getHours();var saluto=h<5?"Buonanotte":h<12?"Buongiorno":h<18?"Buon pomeriggio":"Buonasera";speakDevice(saluto+" "+name+". Sono Jarvis, in ascolto.");}
+  function scheduleSleep(){clearTimeout(sleepTimer);sleepTimer=setTimeout(function(){if(awake){awake=false;if(!speaking)stateEl.textContent=STANDBY_TXT;}},90000);}
+  function doWake(rest){var was=awake;awake=true;scheduleSleep();if(!speaking)stateEl.textContent="in ascolto";if(!was)greet();if(rest&&rest.replace(/[^a-z0-9]/gi,"").length>2){setTimeout(function(){respond(rest);},was?200:1600);}}
+  function goSleep(){awake=false;clearTimeout(sleepTimer);if(!speaking)stateEl.textContent=STANDBY_TXT;}
+  function heard(txt){
+    if(!txt)return;var s=txt.toLowerCase().trim();
+    if(SLEEP_RE.test(s)){speakDevice("Vado in standby. Dimmi sveglia jarvis quando ti servo.");goSleep();return;}
+    if(!awake){ if(WAKE_RE.test(s)){var rest=txt.replace(/^.*?jarvis/i,"").replace(/^[\s,.:!?]+/,"");doWake(rest);} return; }
+    scheduleSleep();
+    respond(txt);
+  }
   function pauseRec(){ if(rec&&recActive){try{rec.stop();}catch(e){}} }
   function resumeRec(){ if(rec&&wantListen&&!recActive&&!speaking){try{rec.start();}catch(e){}} }
   function setupVoice(){
     if(!SR){ noVoiceFallback(); return; }
     rec=new SR();rec.lang="it-IT";rec.interimResults=false;rec.continuous=true;rec.maxAlternatives=3;
-    rec.onstart=function(){recActive=true;listening=true;if(!speaking)stateEl.textContent="in ascolto";};
+    rec.onstart=function(){recActive=true;listening=true;if(!speaking)stateEl.textContent=awake?"in ascolto":STANDBY_TXT;};
     rec.onend=function(){recActive=false;listening=false; if(wantListen&&!speaking){setTimeout(function(){try{rec.start();}catch(e){}},350);} };
     rec.onerror=function(ev){recActive=false;listening=false; if(ev&&ev.error==="not-allowed"){wantListen=false;stateEl.textContent="microfono negato";} };
-    rec.onresult=function(ev){var r=ev.results[ev.results.length-1]; if(!r||!r.isFinal)return; var txt=r[0].transcript; if(txt&&txt.trim())respond(txt);};
+    rec.onresult=function(ev){var r=ev.results[ev.results.length-1]; if(!r||!r.isFinal)return; var txt=r[0].transcript; if(txt&&txt.trim())heard(txt);};
   }
   function noVoiceFallback(){
     stateEl.textContent="scrivi, o detta col microfono della tastiera";
@@ -588,9 +603,15 @@
     if(window._awoke)return; window._awoke=true;
     try{var AC=window.AudioContext||window.webkitAudioContext;if(AC){window._jac=window._jac||new AC();if(window._jac.state==="suspended")window._jac.resume();var o=window._jac.createOscillator(),g=window._jac.createGain();g.gain.value=0;o.connect(g);g.connect(window._jac.destination);o.start(0);o.stop(window._jac.currentTime+0.05);}}catch(e){}
     try{speechSynthesis.getVoices();}catch(e){}
-    var h=new Date().getHours();
-    var saluto=h<5?"Buonanotte":h<12?"Buongiorno":h<18?"Buon pomeriggio":"Buonasera";
-    speakDevice(saluto+" "+name+". Sono Jarvis, in ascolto.",function(){wantListen=true;});
+    if(SR){
+      // Chromebook / Android: standby in ascolto della parola di sveglia
+      wantListen=true;awake=false;resumeRec();
+      stateEl.textContent=STANDBY_TXT;
+      subEl.textContent="Di' «sveglia jarvis» per attivarlo";
+    } else {
+      // iPhone e simili (niente microfono nel browser): saluto diretto
+      awake=true;greet();
+    }
   }
   ["pointerdown","keydown"].forEach(function(ev){document.addEventListener(ev,doActivate);});
   try{if(speechSynthesis && speechSynthesis.onvoiceschanged===null)speechSynthesis.onvoiceschanged=function(){};}catch(e){}

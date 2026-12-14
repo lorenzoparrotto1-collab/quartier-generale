@@ -992,13 +992,22 @@ function modalitaLocale(){
   if(LOCALE){const es=$('#esci');if(es)es.style.display='none'}
   const tg=$('#tgForm');if(tg){tg.style.display='none';const h=tg.previousElementSibling&&tg.previousElementSibling.previousElementSibling;const pp=tg.previousElementSibling;
     if(pp&&pp.tagName==='P')pp.style.display='none';if(h&&h.tagName==='H2')h.style.display='none';
-    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 8px">Senza chiave l\'app prova a usare l\'AI integrata in Chrome, se il dispositivo la supporta. Con una chiave di aistudio.google.com (serve la maggiore età) l\'AI è più precisa. La chiave resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form>'+(LOCALE?'<p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>':'');
+    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 4px;font-size:12px">Versione app: 14/12 18:13</p><p class="muted" style="margin:0 0 8px">Senza chiave l\'app prova a usare l\'AI integrata in Chrome, se il dispositivo la supporta. Con una chiave di aistudio.google.com (serve la maggiore età) l\'AI è più precisa. La chiave resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkTest">Prova la chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form>'+(LOCALE?'<p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>':'');
     tg.after(box);
     const stato=()=>{$('#gkSt').textContent=localStorage.getItem('gemini_key')?'Chiave salvata':'Nessuna chiave'};stato();
     $('#gkForm').onsubmit=e=>{e.preventDefault();const v=$('#gk').value.replace(/\s+/g,'').replace(/^["'`]+|["'`]+$/g,'');
       if(v.length<20){$('#gkSt').textContent='Chiave troppo corta: incollala tutta ('+v.length+' caratteri).';return}
       try{localStorage.setItem('gemini_key',v)}catch{$('#gkSt').textContent='Questo browser non permette di salvare la chiave.';return}
       $('#gk').value='';stato();$('#gkSt').textContent='Chiave salvata ('+v.slice(0,4)+'…, '+v.length+' caratteri)';toast('Chiave salvata')};
+    $('#gkTest').onclick=async()=>{const st=$('#gkSt');const k=localStorage.getItem('gemini_key');if(!k){st.textContent='Nessuna chiave salvata: incollala e premi Salva chiave.';return}
+      st.textContent='Provo la chiave…';let r,txt='';
+      for(const mod of ['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash']){
+        try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts:[{text:'Rispondi solo: ok'}]}]})});txt=await r.text()}
+        catch(err){st.textContent='La connessione a Gemini è bloccata su questo dispositivo o rete ('+(err&&err.message||'errore')+'). Se il Chromebook ha il controllo genitori (Family Link), i siti di Google AI possono essere bloccati.';return}
+        if(r.ok){localStorage.setItem('gemini_modello',mod);st.textContent='Funziona! Modello: '+mod+'.';return}
+        if(r.status!==404)break}
+      let msg='';try{msg=JSON.parse(txt).error.message}catch{msg=txt.slice(0,160)}
+      st.textContent='Gemini risponde '+r.status+': '+msg};
     $('#gkDel').onclick=()=>{localStorage.removeItem('gemini_key');stato();toast('Chiave tolta')}}
 }
 function accedi(){return new Promise(ok=>{const o=document.createElement('div');o.id='login';

@@ -121,6 +121,22 @@
     }
     mostra('Scelgo categoria, marca, taglia e condizioni…');
     await menu(fatti);
+    const serve = ['titolo', 'descrizione', 'prezzo', 'categoria', 'marca', 'taglia', 'condizioni'];
+    const mancano = serve.filter(x => !fatti.includes(x));
+    if (!fatti.some(x => /foto$/.test(x))) mancano.push('foto');
+    const bottone = [...document.querySelectorAll('button,[role="button"]')].filter(visibile).find(b => /^\s*(carica|pubblica)\s*$/i.test(b.innerText || ''))
+      || document.querySelector('[data-testid="upload-item-submit-button"]');
+    if (!mancano.length && bottone) {
+      let annullato = false;
+      for (let t = 5; t > 0 && !annullato; t--) {
+        mostra('Tutto compilato: pubblico tra ' + t + ' secondi. <button id="rlstop" style="margin-left:6px;background:#c0392b;color:#fff;border:0;border-radius:8px;padding:2px 10px;cursor:pointer">Annulla</button>');
+        pannello.querySelector('#rlstop').onclick = () => { annullato = true; };
+        await pausa(1000);
+      }
+      if (!annullato) { bottone.click(); mostra('Annuncio inviato a Vinted. Controlla che sia online.'); return; }
+      mostra('Pubblicazione annullata: controlla e premi tu "Carica".'); return;
+    }
+    if (mancano.length) fatti.push('<br>Non pubblico da sola perché manca: ' + mancano.join(', '));
     mostra(fatti.length ? 'Fatto: ' + fatti.join(', ') + '.' : 'Non ho trovato i campi: Vinted potrebbe aver cambiato la pagina. Usa i pulsanti Copia.');
     // Descrizione e titolo anche nel pannello, nel caso un campo non si sia compilato
     if (!fatti.includes('titolo')) pannello.insertAdjacentHTML('beforeend', riga('Titolo', dati.titolo));

@@ -848,7 +848,7 @@ function pubblica(c,id){if(['Pubblicato',...VENDUTI].includes(c.stato)){toast('Q
   const fc={...(capi.find(x=>x.id===id)||{}),...c};
   const pac={titolo:fc.titolo||'',descrizione:[fc.descrizione||'',fc.hashtag||''].filter(Boolean).join('\n\n'),prezzo:fc.prezzo||'',marca:fc.marca||'',taglia:fc.taglia||'',condizione:fc.condizione||'',categoria:fc.categoria||'',colore:fc.colore||'',foto:LOCALE?[]:(fc.foto||[]).map(fotoUrl).filter(Boolean)};
   const enc=encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(pac)))));
-  ask('Apro Vinted: con l\'estensione "Gestionale RL" il modulo si compila da solo (titolo, descrizione, prezzo e foto). Quando è online, metti lo stato Pubblicato.','Apri Vinted').then(ok=>{if(ok)window.open('https://www.vinted.it/items/new#rlpub='+enc,'_blank','noopener')});return true}
+  ask('Apro Vinted: l\'estensione "Gestionale RL" compila l\'annuncio e lo pubblica da sola. Segno il capo come Pubblicato.','Pubblica su Vinted').then(ok=>{if(ok){window.open('https://www.vinted.it/items/new#rlpub='+enc,'_blank','noopener');upd(id,{stato:'Pubblicato',dataPubblicazione:today(),coda:false})}});return true}
 async function avviaPubblicazione(){
   if(!mcp){toast('In coda: scrivi "pubblica" a Claude');return}
   let last=0,trig=TRIG_PUB;try{const s=await db.doc('config/pubblicazione').get();if(s.exists){last=Date.parse(s.data().avviata||'')||0;trig=s.data().trig||TRIG_PUB}}catch{}

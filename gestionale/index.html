@@ -845,7 +845,10 @@ $('#copyAll').onclick=()=>copy(testoAnn(formAnn()));
 function pubblica(c,id){if(['Pubblicato',...VENDUTI].includes(c.stato)){toast('Questo capo è già su Vinted');return false}const t=testoAnn(c);if(!c.titolo&&!c.descrizione){toast('Prima scrivi titolo e descrizione');return false}
   navigator.clipboard.writeText(t).catch(()=>{});
   if(!id){toast('Salva prima il capo, poi premi Pubblica');return false}
-  ask('Annuncio copiato. Apro Vinted per incollarlo e caricare le foto? Quando è online, metti lo stato Pubblicato.','Apri Vinted').then(ok=>{if(ok)window.open('https://www.vinted.it/items/new','_blank','noopener')});return true}
+  const fc={...(capi.find(x=>x.id===id)||{}),...c};
+  const pac={titolo:fc.titolo||'',descrizione:[fc.descrizione||'',fc.hashtag||''].filter(Boolean).join('\n\n'),prezzo:fc.prezzo||'',marca:fc.marca||'',taglia:fc.taglia||'',condizione:fc.condizione||'',categoria:fc.categoria||'',colore:fc.colore||'',foto:LOCALE?[]:(fc.foto||[]).map(fotoUrl).filter(Boolean)};
+  const enc=encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(pac)))));
+  ask('Apro Vinted: con l\'estensione "Gestionale RL" il modulo si compila da solo (titolo, descrizione, prezzo e foto). Quando è online, metti lo stato Pubblicato.','Apri Vinted').then(ok=>{if(ok)window.open('https://www.vinted.it/items/new#rlpub='+enc,'_blank','noopener')});return true}
 async function avviaPubblicazione(){
   if(!mcp){toast('In coda: scrivi "pubblica" a Claude');return}
   let last=0,trig=TRIG_PUB;try{const s=await db.doc('config/pubblicazione').get();if(s.exists){last=Date.parse(s.data().avviata||'')||0;trig=s.data().trig||TRIG_PUB}}catch{}

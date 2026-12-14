@@ -876,7 +876,8 @@ function pubblica(c,id){if(['Pubblicato',...VENDUTI].includes(c.stato)){toast('Q
   const fc={...(capi.find(x=>x.id===id)||{}),...c};
   const pac={titolo:fc.titolo||'',descrizione:[fc.descrizione||'',fc.hashtag||''].filter(Boolean).join('\n\n'),prezzo:fc.prezzo||'',marca:fc.marca||'',taglia:fc.taglia||'',condizione:fc.condizione||'',categoria:fc.categoria||'',colore:fc.colore||'',foto:LOCALE?[]:(fc.foto||[]).map(fotoUrl).filter(Boolean)};
   const enc=encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(pac)))));
-  ask('Apro Vinted: l\'estensione "Gestionale RL" compila l\'annuncio e lo pubblica da sola. Segno il capo come Pubblicato.','Pubblica su Vinted').then(ok=>{if(ok){window.open('https://www.vinted.it/items/new#rlpub='+enc,'_blank','noopener');upd(id,{stato:'Pubblicato',dataPubblicazione:today(),coda:false})}});return true}
+  if(eMobile()){condividiAnnuncio(fc,id);return true}
+  ask('Apro Vinted: l\'estensione "Gestionale RL" compila l\'annuncio e lo pubblica da sola. Quando torni qui ti chiedo se è andato online.','Pubblica su Vinted').then(ok=>{if(ok){window.open('https://www.vinted.it/items/new#rlpub='+enc,'_blank','noopener');attendiPubblicazione(id)}});return true}
 async function avviaPubblicazione(){
   if(!mcp){toast('In coda: scrivi "pubblica" a Claude');return}
   let last=0,trig=TRIG_PUB;try{const s=await db.doc('config/pubblicazione').get();if(s.exists){last=Date.parse(s.data().avviata||'')||0;trig=s.data().trig||TRIG_PUB}}catch{}
@@ -996,7 +997,7 @@ function modalitaLocale(){
   if(LOCALE){const es=$('#esci');if(es)es.style.display='none'}
   const tg=$('#tgForm');if(tg){tg.style.display='none';const h=tg.previousElementSibling&&tg.previousElementSibling.previousElementSibling;const pp=tg.previousElementSibling;
     if(pp&&pp.tagName==='P')pp.style.display='none';if(h&&h.tagName==='H2')h.style.display='none';
-    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 4px;font-size:12px">Versione app: 14/12 18:25</p><p class="muted" style="margin:0 0 8px">Senza chiave l\'app prova a usare l\'AI integrata in Chrome, se il dispositivo la supporta. Con una chiave di aistudio.google.com (serve la maggiore età) l\'AI è più precisa. La chiave resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkTest">Prova la chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form>'+(LOCALE?'<p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>':'');
+    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 4px;font-size:12px">Versione app: 14/12 18:31</p><p class="muted" style="margin:0 0 8px">Senza chiave l\'app prova a usare l\'AI integrata in Chrome, se il dispositivo la supporta. Con una chiave di aistudio.google.com (serve la maggiore età) l\'AI è più precisa. La chiave resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkTest">Prova la chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form>'+(LOCALE?'<p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>':'');
     tg.after(box);
     const stato=()=>{$('#gkSt').textContent=localStorage.getItem('gemini_key')?'Chiave salvata':'Nessuna chiave'};stato();
     $('#gkForm').onsubmit=e=>{e.preventDefault();const v=$('#gk').value.replace(/\s+/g,'').replace(/^["'`]+|["'`]+$/g,'');
@@ -1028,6 +1029,23 @@ $('#impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(
   try{const r=await importaBackup(f,x=>{b.textContent=x});toast('Importati: '+r.schede+' schede e '+r.foto+' foto');location.reload()}
   catch(err){toast('Importazione non riuscita: '+(err&&err.message||'errore'))}finally{b.disabled=false;b.textContent=t0}};
 $('#esci').onclick=async()=>{if(sbc)await sbc.auth.signOut();location.reload()};
+
+function eMobile(){const u=navigator.userAgent;return /iPhone|iPad|iPod|Android/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)}
+let attesaPub=null;
+function attendiPubblicazione(id){attesaPub=id}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible'||!attesaPub)return;const id=attesaPub;attesaPub=null;
+  const c=capi.find(x=>x.id===id);setTimeout(()=>ask('"'+(c&&c.titolo||'Il capo')+'" adesso è online su Vinted?','Sì, è online').then(ok=>{if(ok)upd(id,{stato:'Pubblicato',dataPubblicazione:today(),coda:false})}),400)});
+async function condividiAnnuncio(c,id){
+  const testo=[c.titolo||'','',c.descrizione||'','',c.hashtag||''].join('\n').trim();
+  try{await navigator.clipboard.writeText(testo)}catch{}
+  toast('Preparo le foto…');
+  const files=[];for(const [i,f] of (c.foto||[]).entries()){try{const r=await fetch(fotoUrl(f));if(r.ok){const b=await r.blob();files.push(new File([b],'foto-'+(i+1)+'.jpg',{type:b.type||'image/jpeg'}))}}catch{}}
+  const puoi=files.length&&navigator.canShare&&navigator.canShare({files});
+  const ok=await ask(puoi?'Testo dell\'annuncio copiato. Ora si apre la condivisione: scegli "Salva '+files.length+' immagini" per metterle nel rullino. Poi apri l\'app Vinted, tocca Vendi, carica le foto e incolla il testo.':'Testo dell\'annuncio copiato. Apri l\'app Vinted, tocca Vendi, carica le foto e incolla il testo.',puoi?'Salva le foto':'Ok');
+  if(!ok)return;
+  if(puoi){try{await navigator.share({files})}catch(e){if(e&&e.name!=='AbortError')toast('Condivisione non riuscita: salva le foto dalla scheda del capo')}}
+  attendiPubblicazione(id);
+  if(!puoi)window.open('https://www.vinted.it/items/new','_blank','noopener')}
 
 /* avvio */
 route();

@@ -445,11 +445,15 @@ async function geminiDiretto(prompt,images,asJson){
   const parts=[{text:String(prompt).slice(0,20000)},...images.map(i=>({inline_data:{mime_type:i.type,data:i.b64}}))];
   const corpo=JSON.stringify({systemInstruction:{parts:[{text:SISTEMA_AI}]},contents:[{role:'user',parts}],generationConfig:{temperature:0.4,responseMimeType:asJson?'application/json':'text/plain'}});
   let r=null;
-  for(const mod of [localStorage.getItem('gemini_modello')||GEM_MODEL,'gemini-2.5-flash','gemini-2.0-flash']){
-    r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:corpo});
-    if(r.status!==404){if(r.ok)localStorage.setItem('gemini_modello',mod);break}}
+  const mods=[...new Set([localStorage.getItem('gemini_modello')||GEM_MODEL,'gemini-flash-latest','gemini-2.5-flash','gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-2.0-flash'])];
+  for(let giro=0;giro<2;giro++){let fine=false;
+    for(const mod of mods){
+      r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:corpo});
+      if(r.ok){localStorage.setItem('gemini_modello',mod);fine=true;break}
+      if(![404,500,503].includes(r.status)){fine=true;break}}
+    if(fine)break;avvisa('Gemini è molto carico, riprovo…');await new Promise(z=>setTimeout(z,3000))}
   if(!r.ok){let msg='';try{msg=((await r.json()).error||{}).message||''}catch{}
-    const breve=/API key not valid|API_KEY_INVALID/i.test(msg)?'la chiave Gemini non è valida: ricopiala in Menu > Conti':r.status===429?'troppe richieste o limite gratuito raggiunto, riprova tra un minuto':/location|region|not supported/i.test(msg)?'Gemini non è disponibile per questa chiave o zona':('errore di Gemini ('+r.status+') '+msg.slice(0,80));
+    const breve=/API key not valid|API_KEY_INVALID/i.test(msg)?'la chiave Gemini non è valida: ricopiala in Menu > Conti':r.status===429?'troppe richieste o limite gratuito raggiunto, riprova tra un minuto':r.status===503?'Gemini è sovraccarico in questo momento, riprova tra qualche minuto':/location|region|not supported/i.test(msg)?'Gemini non è disponibile per questa chiave o zona':('errore di Gemini ('+r.status+') '+msg.slice(0,80));
     const e=errAi(r.status===429?'rate_limited':'errore');e.msg='AI: '+breve;avvisa(e.msg);throw e}
   const g=await r.json();return {text:((g&&g.candidates&&g.candidates[0]&&g.candidates[0].content&&g.candidates[0].content.parts)||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').trim()}}
 
@@ -992,7 +996,7 @@ function modalitaLocale(){
   if(LOCALE){const es=$('#esci');if(es)es.style.display='none'}
   const tg=$('#tgForm');if(tg){tg.style.display='none';const h=tg.previousElementSibling&&tg.previousElementSibling.previousElementSibling;const pp=tg.previousElementSibling;
     if(pp&&pp.tagName==='P')pp.style.display='none';if(h&&h.tagName==='H2')h.style.display='none';
-    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 4px;font-size:12px">Versione app: 14/12 18:13</p><p class="muted" style="margin:0 0 8px">Senza chiave l\'app prova a usare l\'AI integrata in Chrome, se il dispositivo la supporta. Con una chiave di aistudio.google.com (serve la maggiore età) l\'AI è più precisa. La chiave resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkTest">Prova la chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form>'+(LOCALE?'<p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>':'');
+    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 4px;font-size:12px">Versione app: 14/12 18:25</p><p class="muted" style="margin:0 0 8px">Senza chiave l\'app prova a usare l\'AI integrata in Chrome, se il dispositivo la supporta. Con una chiave di aistudio.google.com (serve la maggiore età) l\'AI è più precisa. La chiave resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkTest">Prova la chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form>'+(LOCALE?'<p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>':'');
     tg.after(box);
     const stato=()=>{$('#gkSt').textContent=localStorage.getItem('gemini_key')?'Chiave salvata':'Nessuna chiave'};stato();
     $('#gkForm').onsubmit=e=>{e.preventDefault();const v=$('#gk').value.replace(/\s+/g,'').replace(/^["'`]+|["'`]+$/g,'');
@@ -1001,11 +1005,11 @@ function modalitaLocale(){
       $('#gk').value='';stato();$('#gkSt').textContent='Chiave salvata ('+v.slice(0,4)+'…, '+v.length+' caratteri)';toast('Chiave salvata')};
     $('#gkTest').onclick=async()=>{const st=$('#gkSt');const k=localStorage.getItem('gemini_key');if(!k){st.textContent='Nessuna chiave salvata: incollala e premi Salva chiave.';return}
       st.textContent='Provo la chiave…';let r,txt='';
-      for(const mod of ['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash']){
+      for(const mod of ['gemini-flash-latest','gemini-2.5-flash','gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-2.0-flash']){
         try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+mod+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts:[{text:'Rispondi solo: ok'}]}]})});txt=await r.text()}
         catch(err){st.textContent='La connessione a Gemini è bloccata su questo dispositivo o rete ('+(err&&err.message||'errore')+'). Se il Chromebook ha il controllo genitori (Family Link), i siti di Google AI possono essere bloccati.';return}
         if(r.ok){localStorage.setItem('gemini_modello',mod);st.textContent='Funziona! Modello: '+mod+'.';return}
-        if(r.status!==404)break}
+        if(![404,500,503].includes(r.status))break}
       let msg='';try{msg=JSON.parse(txt).error.message}catch{msg=txt.slice(0,160)}
       st.textContent='Gemini risponde '+r.status+': '+msg};
     $('#gkDel').onclick=()=>{localStorage.removeItem('gemini_key');stato();toast('Chiave tolta')}}

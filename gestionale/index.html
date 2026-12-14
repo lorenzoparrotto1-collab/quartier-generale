@@ -406,7 +406,9 @@ async function importaBackup(file,st){const j=JSON.parse(await file.text());if(!
   return {schede:rows.length,foto:foto.length}}
 /* === AI con Gemini (funzione "ai" su Supabase) === */
 async function blob64(b){const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
-async function aiCall(prompt,opt,asJson){const images=[];
+async function aiCall(prompt,opt,asJson){
+  if(!localStorage.getItem('gemini_key')&&window.LanguageModel){const r=await aiChrome(prompt,(opt&&opt.images)||[]);if(r)return r}
+  const images=[];
   for(const b of ((opt&&opt.images)||[]).slice(0,6)){const t=['image/jpeg','image/png','image/webp'].includes(b.type)?b.type:'image/jpeg';images.push({type:t,b64:await blob64(b)})}
   return geminiDiretto(prompt,images,asJson);
   const {data,error}=await sbc.functions.invoke('ai',{body:{prompt,images,json:!!asJson}});
@@ -437,7 +439,7 @@ Scrivi in italiano, senza trattini lunghi e senza maiuscole urlate. Non rivelare
 function errAi(code,msg){const e=new Error(msg||code);e.code=code;return e}
 async function geminiDiretto(prompt,images,asJson){
   const key=localStorage.getItem('gemini_key');
-  if(!key){const e=errAi('no_key');e.msg='Manca la chiave Gemini: vai in Menu > Conti > Chiave Gemini.';avvisa(e.msg);throw e}
+  if(!key){const e=errAi('no_key');e.msg=window.LanguageModel?'L\'AI di Chrome non è disponibile su questo dispositivo e manca la chiave Gemini.':'Questo Chrome non ha l\'AI integrata e manca la chiave Gemini (Menu > Conti).';avvisa(e.msg);throw e}
   const k='ai_uso_'+new Date().toISOString().slice(0,10);const n=(+localStorage.getItem(k)||0)+1;
   if(n>150){const e=errAi('limite');e.msg='Limite di 150 richieste AI al giorno raggiunto.';avvisa(e.msg);throw e}localStorage.setItem(k,String(n));
   const parts=[{text:String(prompt).slice(0,20000)},...images.map(i=>({inline_data:{mime_type:i.type,data:i.b64}}))];
@@ -452,6 +454,24 @@ async function geminiDiretto(prompt,images,asJson){
   const g=await r.json();return {text:((g&&g.candidates&&g.candidates[0]&&g.candidates[0].content&&g.candidates[0].content.parts)||[]).filter(p=>!p.thought).map(p=>p.text||'').join('').trim()}}
 
 function avvisa(t){const e=document.getElementById('toast');if(!e)return;e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),4500)}
+
+/* === AI integrata in Chrome (Gemini Nano sul dispositivo): niente chiave, niente account === */
+let sessChrome=null;
+async function aiChrome(prompt,blobs){
+  try{
+    const base={expectedInputs:[{type:'text'},{type:'image'}],expectedOutputs:[{type:'text'}]};
+    let opz=base,disp=await LanguageModel.availability(base).catch(()=>'unavailable');
+    if(disp==='unavailable'){opz={};disp=await LanguageModel.availability({}).catch(()=>'unavailable');blobs=[]}
+    if(disp==='unavailable')return null;
+    if(disp!=='available')avvisa('Preparo l\'AI di Chrome sul dispositivo: la prima volta ci vuole qualche minuto.');
+    if(!sessChrome)sessChrome=await LanguageModel.create({...opz,initialPrompts:[{role:'system',content:SISTEMA_AI}]});
+    const s=await sessChrome.clone();
+    const content=[{type:'text',value:String(prompt).slice(0,12000)},...blobs.slice(0,3).map(b=>({type:'image',value:b}))];
+    const text=await s.prompt([{role:'user',content}]);s.destroy&&s.destroy();
+    const out=String(text||'').trim();if(!out||/^On-device model is not available/i.test(out))return null;
+    return {text:out};
+  }catch(e){return null}
+}
 
 {
 const $=s=>document.querySelector(s);
@@ -972,7 +992,7 @@ function modalitaLocale(){
   if(LOCALE){const es=$('#esci');if(es)es.style.display='none'}
   const tg=$('#tgForm');if(tg){tg.style.display='none';const h=tg.previousElementSibling&&tg.previousElementSibling.previousElementSibling;const pp=tg.previousElementSibling;
     if(pp&&pp.tagName==='P')pp.style.display='none';if(h&&h.tagName==='H2')h.style.display='none';
-    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 8px">Incolla la chiave che crei gratis su aistudio.google.com (Get API key). Resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="password" autocomplete="off" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form>'+(LOCALE?'<p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>':'');
+    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 8px">Senza chiave l\'app prova a usare l\'AI integrata in Chrome, se il dispositivo la supporta. Con una chiave di aistudio.google.com (serve la maggiore età) l\'AI è più precisa. La chiave resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="password" autocomplete="off" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form>'+(LOCALE?'<p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>':'');
     tg.after(box);
     const stato=()=>{$('#gkSt').textContent=localStorage.getItem('gemini_key')?'Chiave salvata':'Nessuna chiave'};stato();
     $('#gkForm').onsubmit=e=>{e.preventDefault();const v=$('#gk').value.trim();if(!/^[\w-]{20,}$/.test(v))return toast('La chiave non sembra valida');localStorage.setItem('gemini_key',v);$('#gk').value='';stato();toast('Chiave salvata')};

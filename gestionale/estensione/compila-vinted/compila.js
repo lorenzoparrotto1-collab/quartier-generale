@@ -1,11 +1,16 @@
 // Compila il modulo "Vendi" di Vinted con i dati passati dal gestionale nell'indirizzo (#rlpub=...).
 // Non preme mai "Carica": controlli e pubblichi tu.
-(() => {
+(async () => {
+  // Il dato arriva nell'indirizzo (#rlpub=...): lo salvo subito, prima che Vinted cambi la pagina.
   const m = location.hash.match(/rlpub=([^&]+)/);
-  if (!m) return;
+  if (m) { try { sessionStorage.setItem('rlpub', m[1]); history.replaceState(null, '', location.pathname + location.search); } catch {} }
+  if (!/\/items\/new/.test(location.pathname)) return;
+  const grezzo = sessionStorage.getItem('rlpub');
+  if (!grezzo) return;
+  sessionStorage.removeItem('rlpub');
+  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
   let a;
-  try { a = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]))))); } catch { return; }
-  history.replaceState(null, '', location.pathname + location.search);
+  try { a = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(grezzo))))); } catch { return; }
   const testo = (v, n) => String(v == null ? '' : v).slice(0, n);
   const dati = {
     titolo: testo(a.titolo, 100), descrizione: testo(a.descrizione, 2000), prezzo: testo(a.prezzo, 10),
@@ -99,7 +104,7 @@
   let tentativi = 0;
   const prova = async () => {
     const c = campi();
-    if (!c.titolo && tentativi++ < 40) return setTimeout(prova, 500);
+    if (!c.titolo && tentativi++ < 60) return setTimeout(prova, 500);
     const fatti = [];
     if (scrivi(c.titolo, dati.titolo)) fatti.push('titolo');
     if (scrivi(c.descrizione, dati.descrizione)) fatti.push('descrizione');

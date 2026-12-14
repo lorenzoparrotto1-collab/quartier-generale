@@ -1,14 +1,26 @@
 {
   "manifest_version": 3,
   "name": "Gestionale RL: compila Vinted",
-  "version": "1.0",
+  "version": "1.1",
   "description": "Compila il modulo di vendita di Vinted con l'annuncio preparato nel Gestionale Ralph Lauren. Non pubblica mai da sola.",
-  "content_scripts": [{
-    "matches": ["https://www.vinted.it/items/new*"],
-    "js": ["compila.js"],
-    "run_at": "document_idle"
-  }],
-  "background": { "service_worker": "sfondo.js" },
-  "host_permissions": ["https://vkdygpgipnruydjjlwhc.supabase.co/storage/v1/object/public/foto/*"],
-  "icons": { "128": "icona.png" }
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.vinted.it/*"
+      ],
+      "js": [
+        "compila.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "background": {
+    "service_worker": "sfondo.js"
+  },
+  "host_permissions": [
+    "https://vkdygpgipnruydjjlwhc.supabase.co/storage/v1/object/public/foto/*"
+  ],
+  "icons": {
+    "128": "icona.png"
+  }
 }

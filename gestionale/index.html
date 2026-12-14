@@ -973,11 +973,11 @@ function modalitaLocale(){
 }
 function accedi(){return new Promise(ok=>{const o=document.createElement('div');o.id='login';
   o.style.cssText='position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:light-dark(rgb(240 241 244/.92),rgb(10 10 12/.92));-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)';
-  o.innerHTML='<form class="todo" style="width:min(380px,100%);padding:22px"><h2 style="margin-top:0">Gestionale Ralph Lauren</h2><p class="muted" style="margin:0 0 12px">Accedi con l\'email e la password del tuo utente Supabase.</p><label for="lgE">Email</label><input id="lgE" type="email" autocomplete="username" required><label for="lgP">Password</label><input id="lgP" type="password" autocomplete="current-password" required><div class="actions" style="margin-top:14px"><button class="pri" type="submit">Entra</button><span class="muted" id="lgS"></span></div></form>';
+  o.innerHTML='<form class="todo" style="width:min(380px,100%);padding:22px"><h2 style="margin-top:0">Gestionale Ralph Lauren</h2><p class="muted" style="margin:0 0 12px">Apri il gestionale dal tuo link personale, oppure incolla qui il codice di accesso.</p><input id="lgE" type="hidden" value="accesso@gestionale-rl.app"><label for="lgP">Codice di accesso</label><input id="lgP" type="password" autocomplete="current-password" required><div class="actions" style="margin-top:14px"><button class="pri" type="submit">Entra</button><span class="muted" id="lgS"></span></div></form>';
   document.body.appendChild(o);
   o.querySelector('form').onsubmit=async e=>{e.preventDefault();const st=o.querySelector('#lgS');st.textContent='Accesso…';
     const {error}=await sbc.auth.signInWithPassword({email:o.querySelector('#lgE').value.trim(),password:o.querySelector('#lgP').value});
-    if(error){st.textContent='Email o password non corrette.';return}o.remove();ok()}})}
+    if(error){st.textContent='Codice non valido.';return}localStorage.setItem('gestionale_accesso',o.querySelector('#lgP').value);o.remove();ok()}})}
 $('#imp').onclick=()=>$('#impFile').click();
 $('#impFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!sbc)return;
   if(!await ask('Importare il backup? Le schede con lo stesso nome verranno sovrascritte.','Importa'))return;
@@ -995,6 +995,10 @@ route();
   if(window.supabase&&GCFG.url&&GCFG.key){
     sbc=supabase.createClient(GCFG.url,GCFG.key);
     let ses=null;try{ses=(await sbc.auth.getSession()).data.session}catch{}
+    const mh=location.hash.match(/accesso=([\w-]{16,})/);
+    if(mh){localStorage.setItem('gestionale_accesso',mh[1]);history.replaceState(null,'',location.pathname)}
+    const chiave=localStorage.getItem('gestionale_accesso');
+    if(!ses&&chiave){const {error}=await sbc.auth.signInWithPassword({email:GCFG.utente||'accesso@gestionale-rl.app',password:chiave});if(!error)ses=true;else if(error.status===400)localStorage.removeItem('gestionale_accesso')}
     if(!ses)await accedi();
     db=makeDb(beSb);assets=assetsSb;modalitaLocale();
   }else{

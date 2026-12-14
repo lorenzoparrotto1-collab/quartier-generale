@@ -14,6 +14,8 @@ create policy "leggi" on public.docs for select to authenticated using (true);
 create policy "crea" on public.docs for insert to authenticated with check (true);
 create policy "modifica" on public.docs for update to authenticated using (true) with check (true);
 create policy "elimina" on public.docs for delete to authenticated using (true);
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
 alter publication supabase_realtime add table public.docs;
 
 -- Foto

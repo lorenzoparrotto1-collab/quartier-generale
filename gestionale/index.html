@@ -408,7 +408,7 @@ async function importaBackup(file,st){const j=JSON.parse(await file.text());if(!
 async function blob64(b){const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
 async function aiCall(prompt,opt,asJson){const images=[];
   for(const b of ((opt&&opt.images)||[]).slice(0,6)){const t=['image/jpeg','image/png','image/webp'].includes(b.type)?b.type:'image/jpeg';images.push({type:t,b64:await blob64(b)})}
-  if(!sbc)return geminiDiretto(prompt,images,asJson);
+  if(!sbc||localStorage.getItem('gemini_key'))return geminiDiretto(prompt,images,asJson);
   const {data,error}=await sbc.functions.invoke('ai',{body:{prompt,images,json:!!asJson}});
   if(error){const st=error.context&&error.context.status;const e=new Error(error.message||'errore');e.code=st===429?'rate_limited':st===401?'not_granted':'errore';throw e}
   return data||{}}
@@ -962,10 +962,10 @@ function nascondiClaude(){
   const pb=$('#pubBtn');if(pb)pb.textContent='Copia e apri Vinted';
 }
 function modalitaLocale(){
-  const es=$('#esci');if(es)es.style.display='none';
+  if(LOCALE){const es=$('#esci');if(es)es.style.display='none'}
   const tg=$('#tgForm');if(tg){tg.style.display='none';const h=tg.previousElementSibling&&tg.previousElementSibling.previousElementSibling;const pp=tg.previousElementSibling;
     if(pp&&pp.tagName==='P')pp.style.display='none';if(h&&h.tagName==='H2')h.style.display='none';
-    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 8px">Incolla la chiave che crei gratis su aistudio.google.com (Get API key). Resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="password" autocomplete="off" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form><p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>';
+    const box=document.createElement('div');box.innerHTML='<h2>Intelligenza artificiale (Gemini)</h2><p class="muted" style="margin:0 0 8px">Incolla la chiave che crei gratis su aistudio.google.com (Get API key). Resta salvata solo su questo dispositivo.</p><form id="gkForm" class="grid2"><div style="grid-column:1/-1"><label for="gk">Chiave Gemini</label><input id="gk" type="password" autocomplete="off" placeholder="AIza..."></div><div style="grid-column:1/-1" class="actions"><button class="pri" type="submit">Salva chiave</button><button type="button" id="gkDel">Togli</button><span class="muted" id="gkSt"></span></div></form>'+(LOCALE?'<p class="muted" style="margin:8px 0 0">I dati del gestionale sono salvati su questo dispositivo: scarica spesso il backup completo.</p>':'');
     tg.after(box);
     const stato=()=>{$('#gkSt').textContent=localStorage.getItem('gemini_key')?'Chiave salvata':'Nessuna chiave'};stato();
     $('#gkForm').onsubmit=e=>{e.preventDefault();const v=$('#gk').value.trim();if(!/^[\w-]{20,}$/.test(v))return toast('La chiave non sembra valida');localStorage.setItem('gemini_key',v);$('#gk').value='';stato();toast('Chiave salvata')};
@@ -996,7 +996,7 @@ route();
     sbc=supabase.createClient(GCFG.url,GCFG.key);
     let ses=null;try{ses=(await sbc.auth.getSession()).data.session}catch{}
     if(!ses)await accedi();
-    db=makeDb(beSb);assets=assetsSb;
+    db=makeDb(beSb);assets=assetsSb;modalitaLocale();
   }else{
     try{await apriLocale()}catch{note('Questo browser non permette di salvare i dati.');return}
     db=makeDb(beLoc);assets=assetsLoc;modalitaLocale();
